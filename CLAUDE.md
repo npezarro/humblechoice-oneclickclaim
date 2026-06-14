@@ -37,3 +37,18 @@ For the full ruleset, see `agent.md` in this repository.
 - Bump `@version` on every change so Tampermonkey detects the update.
 - Ship with all debug/verbose logging flags disabled. Use boolean constants (`const DEBUG = false`) and gate console output behind them. Never commit `true` to production.
 - Deploy updated scripts via `~/repos/browser-agent/sync-tm-scripts.sh` to sync to VM hosting.
+
+## Userscript Header Integrity
+
+- Preserve the `==UserScript==` header block integrity when editing `humblechoice-oneclickclaim.user.js`. Do not remove or reorder header fields.
+- The header currently uses `@grant none`. If adding new `GM_*` functions, add the corresponding `@grant` line to the userscript header.
+
+## CAPTCHA Bypass Pattern
+
+- This is a claim/checkout flow that runs in the user's real browser. Tampermonkey scripts in a real browser bypass CAPTCHA (hCaptcha, Cloudflare Turnstile, Arkose FunCAPTCHA, Google reCAPTCHA) because the browser has legitimate fingerprints and session cookies. This is the preferred approach for automating claim flows on sites that may add a challenge.
+- **Do NOT** try to replace this script with headless Playwright/Puppeteer (always detected), CDP remote debugging + Playwright connect (challenges still detect it), or eval-based loaders (`GM_*` functions are sandboxed per-script and can't be shared via `window.*` or passed to `eval`).
+
+## Preferred Platform for New Automation
+
+- **New browser automation scripts should default to the Chrome Automation Hub extension** (`~/repos/chrome-automation`) rather than Tampermonkey. The hub provides module management, URL pattern matching, autoRun/FAB-triggered execution, and avoids TM's per-tab sandbox CPU overhead. This existing script stays on Tampermonkey because it predates the hub and works fine here.
+- **Still use Tampermonkey when:** the script needs `GM_xmlhttpRequest` for CORS bypass on sites that block extension fetch; the remote agent pattern with server-side orchestration applies; mobile Firefox automation is required (extensions don't run on Firefox Android); or a dedicated extension already exists. See `chrome-automation/CLAUDE.md` for the module system, porting guide, and world selection rules.
