@@ -52,3 +52,11 @@ For the full ruleset, see `agent.md` in this repository.
 
 - **New browser automation scripts should default to the Chrome Automation Hub extension** (`~/repos/chrome-automation`) rather than Tampermonkey. The hub provides module management, URL pattern matching, autoRun/FAB-triggered execution, and avoids TM's per-tab sandbox CPU overhead. This existing script stays on Tampermonkey because it predates the hub and works fine here.
 - **Still use Tampermonkey when:** the script needs `GM_xmlhttpRequest` for CORS bypass on sites that block extension fetch; the remote agent pattern with server-side orchestration applies; mobile Firefox automation is required (extensions don't run on Firefox Android); or a dedicated extension already exists. See `chrome-automation/CLAUDE.md` for the module system, porting guide, and world selection rules.
+
+## Userscript Hosting & Install Page
+
+This script is registered in two places outside this repo — the OAuth-gated userscript install page (`browser-agent/tm-scripts/index.html`) and the `SOURCES` map in `browser-agent/sync-tm-scripts.sh`. From `agentGuidance/guidance/tampermonkey.md`:
+
+- **Bumping the version is a two-file change.** Update `@version` in `humblechoice-oneclickclaim.user.js` AND the matching `version` field for this script in the install page's `SCRIPTS` array, then run `sync-tm-scripts.sh`. Updating only the userscript leaves the install page advertising a stale version, and users installing from it think they already have the fix.
+- **Ungated hosting is required for self-hosted auto-update.** `sync-tm-scripts.sh` publishes every script into the OAuth-gated install directory; only filenames listed in its `UNGATED` array are also copied to the public path. If `@updateURL`/`@downloadURL` are ever repointed from GitHub raw to the self-hosted copy, add this filename to `UNGATED` in the same change — otherwise Tampermonkey's update check receives a login page instead of the script and auto-update silently stops.
+- **A new userscript added to this repo is not deployed until it is registered.** Add it to the `SCRIPTS` array in the install page and to the `SOURCES` map in `sync-tm-scripts.sh`, then run the sync script.
