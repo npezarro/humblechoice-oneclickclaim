@@ -60,3 +60,29 @@ This script is registered in two places outside this repo — the OAuth-gated us
 - **Bumping the version is a two-file change.** Update `@version` in `humblechoice-oneclickclaim.user.js` AND the matching `version` field for this script in the install page's `SCRIPTS` array, then run `sync-tm-scripts.sh`. Updating only the userscript leaves the install page advertising a stale version, and users installing from it think they already have the fix.
 - **Ungated hosting is required for self-hosted auto-update.** `sync-tm-scripts.sh` publishes every script into the OAuth-gated install directory; only filenames listed in its `UNGATED` array are also copied to the public path. If `@updateURL`/`@downloadURL` are ever repointed from GitHub raw to the self-hosted copy, add this filename to `UNGATED` in the same change — otherwise Tampermonkey's update check receives a login page instead of the script and auto-update silently stops.
 - **A new userscript added to this repo is not deployed until it is registered.** Add it to the `SCRIPTS` array in the install page and to the `SOURCES` map in `sync-tm-scripts.sh`, then run the sync script.
+
+## DOM Interaction Rules for the Claim Loop
+
+`startClaim()` drives someone else's JS-rendered page: it clicks the multiselect toggle, then
+clicks every unclaimed card in a loop, then clicks "claim all". From the DOM Interaction Gotchas
+in `agentGuidance/guidance/tampermonkey.md`:
+
+- **Re-query selectors inside click loops; never reuse a node list captured before a state
+  change.** Modern frameworks replace DOM nodes on each state update, so the elements collected
+  by `getUnclaimedBoxes()` before the multiselect toggle can be detached by the time the loop
+  clicks them. A click on a detached node throws no error and does nothing — the loop finishes,
+  the status message still says every item was selected, and the user is told games were claimed
+  that never were. Re-run `document.querySelector`/`querySelectorAll` on each iteration (or
+  re-collect after the toggle settles) rather than trusting the cached array.
+- **Add a stall guard and report what actually happened.** After each click, read the element's
+  own state (e.g. the selected/claimed class on its `.content-choice` parent) and confirm it
+  changed. If it did not, retry once and then stop and surface a partial-result message. Never
+  print a success count derived only from how many clicks were *issued*.
+- **A click that silently does nothing usually means an intercepting overlay, not a rotted
+  selector.** Cookie-consent banners, modals, and sticky headers swallow pointer events on the
+  element underneath. Dismiss them at the start of the flow, and check for one as the first
+  diagnostic before rewriting a selector that used to work.
+- **Prefer real interactive elements over text or wrapper matches.** When a target has to be
+  found by text, query `button` elements first, then `[aria-label*="..."]`, and use a generic
+  text search last — a non-interactive `<div>`/`<span>` carrying the same label often appears
+  earlier in the DOM, and clicking it is a no-op.
